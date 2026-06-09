@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Project Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 min-h-screen text-gray-100">
+
+<div class="max-w-2xl mx-auto px-4 py-12">
+    <div class="mb-10 text-center">
+        <h1 class="text-3xl font-bold tracking-tight">AI Project Manager</h1>
+        <p class="mt-2 text-gray-400">Upload requirements, choose a model, and generate a structured project in Linear.</p>
+    </div>
+
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-5">
+
+        <!-- API Key + Fetch Button -->
+        <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1.5">OpenRouter API Key</label>
+            <div class="flex gap-2">
+                <input
+                    id="apiKey"
+                    type="password"
+                    placeholder="sk-or-v1-..."
+                    class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                />
+                <button
+                    id="fetchBtn"
+                    class="bg-gray-700 hover:bg-gray-600 active:bg-gray-500 text-gray-200 font-medium px-4 py-2.5 rounded-lg transition-colors text-sm whitespace-nowrap flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <svg id="fetchSpinner" class="hidden animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span id="fetchBtnText">Fetch Models</span>
+                </button>
+            </div>
+            <p id="apiStatus" class="text-xs mt-1.5 hidden"></p>
+        </div>
+
+        <!-- Model Selector -->
+        <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1.5">AI Model</label>
+            <select
+                id="model"
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent disabled:opacity-50"
+                disabled
+            >
+                <option value="">Enter API key and click Fetch Models</option>
+            </select>
+            <p id="modelHint" class="text-xs text-gray-500 mt-1 hidden"></p>
+        </div>
+
+        <!-- File Upload -->
+        <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1.5">Requirements File</label>
+            <label
+                for="fileInput"
+                class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-700 rounded-lg cursor-pointer bg-gray-800/50 hover:bg-gray-800 transition-colors group"
+                id="dropZone"
+            >
+                <div class="flex flex-col items-center justify-center pt-5 pb-6" id="dropZoneInner">
+                    <svg class="w-8 h-8 mb-2 text-gray-500 group-hover:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    <p class="text-sm text-gray-400"><span class="font-medium text-blue-400">Click to upload</span> or drag and drop</p>
+                    <p class="text-xs text-gray-500 mt-1" id="fileName">.txt or .md</p>
+                </div>
+                <input id="fileInput" type="file" accept=".txt,.md,text/plain,text/markdown" class="hidden"/>
+            </label>
+        </div>
+
+        <!-- Extra Instructions -->
+        <div>
+            <label class="block text-sm font-medium text-gray-300 mb-1.5">Extra Instructions <span class="text-gray-500">(optional)</span></label>
+            <textarea
+                id="extraInstructions"
+                rows="4"
+                placeholder="E.g.: Use 2-week sprints, focus on backend first, add QA issues..."
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent resize-y"
+            ></textarea>
+        </div>
+
+        <!-- Submit -->
+        <button
+            id="generateBtn"
+            class="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+            <svg id="spinner" class="hidden animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <span id="btnText">Generate Project in Linear</span>
+        </button>
+    </div>
+
+    <div id="resultArea" class="mt-6 hidden"></div>
+</div>
+
+<script>
+const apiKeyInput = document.getElementById("apiKey");
+const fetchBtn = document.getElementById("fetchBtn");
+const fetchBtnText = document.getElementById("fetchBtnText");
+const fetchSpinner = document.getElementById("fetchSpinner");
+const apiStatus = document.getElementById("apiStatus");
+const modelSelect = document.getElementById("model");
+const modelHint = document.getElementById("modelHint");
+const fileInput = document.getElementById("fileInput");
+const extraInstructions = document.getElementById("extraInstructions");
+const generateBtn = document.getElementById("generateBtn");
+const spinner = document.getElementById("spinner");
+const btnText = document.getElementById("btnText");
+const resultArea = document.getElementById("resultArea");
+const fileName = document.getElementById("fileName");
+const dropZone = document.getElementById("dropZone");
+
+let fileContent = "";
+let modelsLoaded = false;
+
+// ---- File handling ----
+
+fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    fileName.textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = (ev) => { fileContent = ev.target.result; };
+    reader.readAsText(file);
+});
+
+dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("border-blue-500", "bg-gray-800");
+});
+
+dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("border-blue-500", "bg-gray-800");
+});
+
+dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("border-blue-500", "bg-gray-800");
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    fileInput.files = e.dataTransfer.files;
+    fileInput.dispatchEvent(new Event("change"));
+});
+
+// ---- Fetch Models ----
+
+async function fetchModels() {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+        apiStatus.textContent = "Enter your API key first";
+        apiStatus.className = "text-xs mt-1.5 text-yellow-400";
+        apiStatus.classList.remove("hidden");
+        return;
+    }
+
+    fetchBtn.disabled = true;
+    fetchSpinner.classList.remove("hidden");
+    fetchBtnText.textContent = "Fetching...";
+    apiStatus.classList.add("hidden");
+    modelSelect.disabled = true;
+    modelSelect.innerHTML = '<option value="">Loading models...</option>';
+    modelHint.classList.add("hidden");
+
+    try {
+        const res = await fetch(`/api/models?api_key=${encodeURIComponent(apiKey)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+            apiStatus.textContent = data.detail || "Connection failed";
+            apiStatus.className = "text-xs mt-1.5 text-red-400";
+            apiStatus.classList.remove("hidden");
+            modelSelect.innerHTML = '<option value="">-- Failed to load models --</option>';
+            modelsLoaded = false;
+            return;
+        }
+
+        const models = data.models || [];
+        if (models.length === 0) {
+            apiStatus.textContent = "No models available";
+            apiStatus.className = "text-xs mt-1.5 text-yellow-400";
+            apiStatus.classList.remove("hidden");
+            modelSelect.innerHTML = '<option value="">No models available</option>';
+            return;
+        }
+
+        modelSelect.innerHTML = models.map(m => {
+            const cost = m.prompt_cost_per_1m > 0
+                ? `$${m.prompt_cost_per_1m}/$${m.completion_cost_per_1m} per 1M`
+                : "";
+            const ctx = m.context_length ? `${(m.context_length / 1024).toFixed(0)}K ctx` : "";
+            const info = [ctx, cost].filter(Boolean).join("  \u00B7  ");
+            return `<option value="${m.id}">${m.name}${info ? ` (${info})` : ""}</option>`;
+        }).join("");
+
+        modelSelect.insertAdjacentHTML("afterbegin", '<option value="">-- Select a model --</option>');
+
+        apiStatus.textContent = `Connected  \u00B7  ${models.length} models loaded`;
+        apiStatus.className = "text-xs mt-1.5 text-green-400";
+        apiStatus.classList.remove("hidden");
+        modelHint.textContent = `${models.length} models available`;
+        modelHint.classList.remove("hidden");
+        modelsLoaded = true;
+    } catch {
+        apiStatus.textContent = "Network error - check your connection";
+        apiStatus.className = "text-xs mt-1.5 text-red-400";
+        apiStatus.classList.remove("hidden");
+        modelSelect.innerHTML = '<option value="">-- Network error --</option>';
+        modelsLoaded = false;
+    } finally {
+        fetchBtn.disabled = false;
+        fetchSpinner.classList.add("hidden");
+        fetchBtnText.textContent = "Fetch Models";
+        modelSelect.disabled = false;
+    }
+}
+
+fetchBtn.addEventListener("click", fetchModels);
+
+apiKeyInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        fetchModels();
+    }
+});
+
+// Reset when API key changes
+apiKeyInput.addEventListener("input", () => {
+    modelsLoaded = false;
+});
+
+// ---- Submit ----
+
+function setLoading(loading) {
+    generateBtn.disabled = loading;
+    spinner.classList.toggle("hidden", !loading);
+    btnText.textContent = loading ? "Generating..." : "Generate Project in Linear";
+}
+
+function showResult(success, message, details) {
+    resultArea.classList.remove("hidden");
+    const bg = success ? "bg-green-900/30 border-green-800" : "bg-red-900/30 border-red-800";
+    const textColor = success ? "text-green-300" : "text-red-300";
+    const icon = success
+        ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
+        : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>';
+
+    let detailsHtml = "";
+    if (success && details) {
+        detailsHtml = `
+            <div class="mt-3 pt-3 border-t border-green-800/50 space-y-1 text-sm">
+                ${details.project_url ? `<p>URL: <a href="${details.project_url}" target="_blank" class="text-blue-400 hover:underline">${details.project_url}</a></p>` : ""}
+                <p>Milestones created: <span class="font-medium">${details.milestones_created || 0}</span></p>
+                <p>Issues created: <span class="font-medium">${details.issues_created || 0}</span></p>
+            </div>`;
+    }
+
+    resultArea.innerHTML = `
+        <div class="border rounded-xl p-5 ${bg}">
+            <div class="flex items-start gap-3">
+                <svg class="w-6 h-6 flex-shrink-0 ${textColor}" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icon}</svg>
+                <div>
+                    <p class="font-medium ${textColor}">${message}</p>
+                    ${detailsHtml}
+                </div>
+            </div>
+        </div>`;
+}
+
+generateBtn.addEventListener("click", async () => {
+    const apiKey = apiKeyInput.value.trim();
+    const model = modelSelect.value;
+    if (!apiKey) { showResult(false, "Please enter your OpenRouter API Key."); return; }
+    if (!model) { showResult(false, "Please select an AI model. Click Fetch Models first."); return; }
+    if (!fileContent) { showResult(false, "Please upload a requirements file."); return; }
+
+    setLoading(true);
+    resultArea.classList.add("hidden");
+
+    try {
+        const res = await fetch("/api/generate-project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                file_content: fileContent,
+                extra_instructions: extraInstructions.value,
+                model: model,
+                api_key: apiKey,
+            }),
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+            showResult(true, data.message, {
+                project_url: data.project_url,
+                milestones_created: data.milestones_created,
+                issues_created: data.issues_created,
+            });
+        } else {
+            showResult(false, data.detail || "An unknown error occurred.");
+        }
+    } catch (err) {
+        showResult(false, `Network error: ${err.message}`);
+    } finally {
+        setLoading(false);
+    }
+});
+</script>
+
+</body>
+</html>
